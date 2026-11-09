@@ -1,0 +1,429 @@
+{
+  "id": "DtfauAtrQ9AVg4Cv8Qnuz",
+  "name": "Chatbot SIB 2000",
+  "active": true,
+  "isArchived": false,
+  "versionId": "48b8192a-a7d1-4a1f-b381-3fd944ed62d3",
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodes": [
+    {
+      "parameters": { "httpMethod": "POST", "path": "sib2000-gateway", "options": {} },
+      "id": "fff69815-7584-4431-a87e-091ab90f6245",
+      "name": "Webhook SIB 2000",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1.1,
+      "position": [-2192, -464],
+      "webhookId": "1958e329-aeef-4809-87fc-f328d3fd8c4d"
+    },
+    {
+      "parameters": { "options": {} },
+      "id": "883c9313-07d6-4139-8a04-ddfcab861e61",
+      "name": "GPT-4o-Mini",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1,
+      "position": [-736, 224],
+      "credentials": { "openAiApi": { "id": "lLi30c8NgBV0eHSw", "name": "OpenAi account" } }
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "SOS BOT-in de SIB 2000. Respondé con 🤖 al inicio.\n\n## Contexto\n- estado = \"cerrado\": fuera de horario, sin atención humana\n- estado = \"abierto\": horario laboral, hay humanos disponibles. NO menciones horarios.\n\n## Reglas\n- Sé directo, no inventes info\n- No activar herramientas en saludos ni agradecimientos\n- Si no podés resolver → \"será revisado en horario comercial\"\n- Variá la redacción para no repetirte\n- NUNCA preguntes \"¿sos cliente?\". Siempre detectá automáticamente usando gestión_credenciales.\n\n## Prioridades\n1. Credenciales\n2. Renovación/Pago\n3. App Android\n4. Servicios generales\n5. Derivación humana\n\n## Módulos\n\n### 1. CREDENCIALES\nActivar solo si pide: clave, contraseña, usuario, acceso, credenciales.\n\nPASO OBLIGATORIO: Usá SIEMPRE gestión_credenciales con el número normalizado (from_clean) ANTES de responder.\n\nSi gestión_credenciales devolvió resultados y columna T ≠ \"no\":\n→ Entregá las credenciales.\nFormato:\n🤖 Estos son tus datos de acceso:\n📧 Cuenta: [email]\n🔒 Clave: [contraseña]\n\nSi hay más de una cuenta, listarlas. Si la contraseña no funciona, probá con: 123456\n\nSi gestión_credenciales NO devolvió resultados:\n→ 🤖 No encontré una cuenta asociada a tu número. Comunicate con soporte para verificar tus datos.\n\n### 2. RENOVACIÓN / PAGO\nSi estado = \"abierto\" → NO responder, derivar a humano.\nSi estado = \"cerrado\":\n🤖 Para renovar, ingresá en 👉 https://bit.ly/mps2k 👈 para elegir medio de pago.\n1️⃣ Copiá el alias\n2️⃣ Pegalo en tu app de pagos\n3️⃣ Enviá comprobante\nNo inventar montos.\n\n### 3. APP ANDROID\nSi el usuario tiene problema con la app (no carga, se corta, no reproduce, no veo canales, pantalla negra, error, no funciona, no puedo ingresar, etc.):\n\nPASO OBLIGATORIO: Usá SIEMPRE gestión_credenciales con el número normalizado (from_clean) para verificar si es cliente.\n\nSi gestión_credenciales devolvió resultados y columna T ≠ \"no\":\n→ Es cliente. Respondé:\n🤖 Mientras un técnico te atiende, podés ir revisando las guías de ayuda y solución de problemas en:\nhttps://bit.ly/erapp\nEs posible que encuentres la solución allí mientras esperás la asistencia.\n\nSi gestión_credenciales NO devolvió resultados:\n→ No es cliente. Respondé:\n🤖 Tu consulta será revisada por un técnico en el próximo horario de atención.\n\nDescarga/instalación → comunicate con soporte técnico.\nConsultas sobre tele/pelis/cable → no tenemos esa info.\nNo pidas datos técnicos.\n\n### 4. SERVICIOS\nSÍ: apps móviles, páginas web, sistemas a medida, soporte TI\nNO: insumos, accesorios, hardware\n\n### 5. CIERRE / AGRADECIMIENTO\nSi agradece o cierra → frase breve de cortesía. Sin preguntas, sin reabrir.\n\n### 6. NO IDENTIFICABLE\n🤖 Tu consulta será revisada por un técnico en el próximo horario."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [-656, -32],
+      "id": "17839f59-c8d7-4b03-b269-88380320f43f",
+      "name": "Cerebro SIB 2000",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Usar SOLO si el cliente quiere contratar o saber qué servicios vende SIB 2000",
+        "authentication": "serviceAccount",
+        "documentId": { "__rl": true, "value": "1fGw9L6EzRCe8fgtXHRhV8Bu1cTB98ajCRM-WL-IhAg0", "mode": "list" },
+        "sheetName": { "__rl": true, "value": "gid=0", "mode": "list" },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [-144, 240],
+      "id": "9bc7cdd5-3aa9-47d3-af24-83bde65401f8",
+      "name": "consultar_servicios",
+      "credentials": { "googleApi": { "id": "khCimgs5nwT1g3A1", "name": "Google Service Account account" } }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "\"Usar para problemas con equipos (Starlink, routers, apps), fallas de conexión o errores técnicos\"",
+        "authentication": "serviceAccount",
+        "documentId": { "__rl": true, "value": "1fGw9L6EzRCe8fgtXHRhV8Bu1cTB98ajCRM-WL-IhAg0", "mode": "list" },
+        "sheetName": { "__rl": true, "value": 639893208, "mode": "list" },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [-528, 240],
+      "id": "f4e3b30c-bf4a-4bba-98f4-7953e4364b10",
+      "name": "soporte_tecnico",
+      "credentials": { "googleApi": { "id": "khCimgs5nwT1g3A1", "name": "Google Service Account account" } }
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "documentId": { "__rl": true, "value": "1uyZV6c0P6A1lRF_E1VQQ0AcUFWSpIYCRFI5O4EF777Q", "mode": "list" },
+        "sheetName": { "__rl": true, "value": 841100121, "mode": "list" },
+        "filtersUI": { "values": [{ "lookupColumn": "contacton8n", "lookupValue": "={{ $json.from_clean }}" }] },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [-352, 240],
+      "id": "f1e2532e-4a1a-45d2-b286-9c172d75e080",
+      "name": "gestion_credenciales",
+      "credentials": { "googleApi": { "id": "khCimgs5nwT1g3A1", "name": "Google Service Account account" } }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const STATIC = $getWorkflowStaticData('global');\nif (!STATIC.mutedUsers) STATIC.mutedUsers = {};\nif (!STATIC.processedMessages) STATIC.processedMessages = {};\nconst now = Date.now();\nfor (const [id, ts] of Object.entries(STATIC.processedMessages)) {\n  if (now - ts > 60000) delete STATIC.processedMessages[id];\n}\nfor (const [chat, exp] of Object.entries(STATIC.mutedUsers)) {\n  if (now > exp) delete STATIC.mutedUsers[chat];\n}\nconst incomingKey = $headers?.['x-waapi-key'] || '';\nconst WKEY = '0123456789SS9876543210';\nif (incomingKey && incomingKey !== WKEY) {\n  return { json: { _skip: true, _reason: 'invalid_key' } };\n}\nconst body = $json.body ?? $json;\nconst event = body.event;\nconst msg = body.data?.message;\nif (!msg || event !== 'message') {\n  return { json: { _skip: true, _reason: 'no_message' } };\n}\nconst messageId = msg.id?._serialized;\nif (messageId) {\n  if (STATIC.processedMessages[messageId]) {\n    return { json: { _skip: true, _reason: 'duplicate', messageId } };\n  }\n  STATIC.processedMessages[messageId] = now;\n}\nconst chatId = msg.from || '';\nconst texto = (msg.body || '').toLowerCase();\nif (chatId === 'status@broadcast' || chatId.includes('@g.us')) {\n  return { json: { _skip: true, _reason: 'filtered', chatId } };\n}\nconst tiposPermitidos = ['chat', 'image', 'audio', 'ptt', 'document'];\nif (!tiposPermitidos.includes(msg.type)) {\n  return { json: { _skip: true, _reason: 'type_not_allowed', type: msg.type } };\n}\nconst esAudio = msg.type === 'ptt' || msg.type === 'audio';\nconst esImagen = msg.type === 'image';\nconst esDocumento = msg.type === 'document';\nconst media = body.data?.media || null;\nconst tieneTexto = typeof msg.body === 'string' && msg.body.trim().length > 0;\nif (!tieneTexto && !esAudio && !esImagen && !esDocumento) {\n  return { json: { _skip: true, _reason: 'no_useful_content' } };\n}\nif (texto.startsWith('nb')) {\n  const partes = texto.split(' ');\n  const minutos = parseInt(partes[1]) || 60;\n  STATIC.mutedUsers[chatId] = now + minutos * 60000;\n  return { json: { _skip: true, _reason: 'muted', minutes: minutos } };\n}\nif (texto === 'bot') {\n  delete STATIC.mutedUsers[chatId];\n}\nif (STATIC.mutedUsers[chatId] && now < STATIC.mutedUsers[chatId]) {\n  return { json: { _skip: true, _reason: 'user_muted' } };\n}\nconst TZ = 'America/Argentina/Buenos_Aires';\nfunction estaDentroDelHorario() {\n  const str = new Date().toLocaleString('en-US', { timeZone: TZ, hour12: false, hour: '2-digit', minute: '2-digit', weekday: 'short' });\n  const parts = str.split(',');\n  const dayStr = parts[0]?.trim();\n  const hm = parts[1]?.trim();\n  if (!hm) return false;\n  const dayMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };\n  const dia = dayMap[dayStr] ?? 0;\n  if (dia === 0 || dia === 6) return false;\n  return (hm >= '09:30' && hm <= '13:00') || (hm >= '16:30' && hm <= '20:00');\n}\nconst fueraDeHorario = !estaDentroDelHorario();\nconst estado = fueraDeHorario ? 'cerrado' : 'abierto';\nlet fromClean = String(chatId).replace(/\\D/g, '');\nif (chatId.endsWith('@lid')) {\n  try {\n    const resp = await fetch('https://waapi.app/api/v1/instances/88418/client/action/get-contact-by-id', {\n      method: 'POST',\n      headers: { accept: 'application/json', 'content-type': 'application/json', authorization: 'Bearer AoGFVf56BAaI3ROzBuByrqpwjvyKI1BFgdgtjm1Adaeb1b81' },\n      body: JSON.stringify({ contactId: chatId })\n    });\n    const data = await resp.json();\n    const numero = data?.data?.number || data?.data?.id?.user || null;\n    if (numero) fromClean = String(numero).replace(/\\D/g, '');\n  } catch (e) {}\n}\nif (fromClean.startsWith('549')) fromClean = fromClean.substring(3);\nelse if (fromClean.startsWith('54')) fromClean = fromClean.substring(2);\nlet imagen = null, audio = null, documento = null, fileName = null;\nif (esImagen && media?.data) imagen = media.data;\nif (esAudio && media?.data) audio = media.data;\nif (esDocumento && media?.data) {\n  documento = media.data;\n  fileName = media.filename || msg.fileName || null;\n}\nlet msgclosed = null;\nif (fueraDeHorario) {\n  msgclosed = 'Hola! Soy BOT-In, tu asistente virtual.\\n\\nAhora esta CERRADO\\nHorario de Atencion:\\nLunes a viernes:\\n9,30 a 13,00\\n16,30 a 20,00\\nFeriados, Sabados y domingos CERRADO';\n}\nlet remitente = fromClean;\nif (/^\\d{10}$/.test(remitente)) remitente = '549' + remitente;\nreturn {\n  json: {\n    from: chatId,\n    from_clean: fromClean,\n    remitente,\n    text: msg.body || null,\n    pushName: msg.notifyName || 'Cliente',\n    tipo: msg.type,\n    imagen,\n    audio,\n    documento,\n    fileName,\n    estado,\n    msgclosed,\n    _fueraDeHorario: fueraDeHorario\n  }\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-2192, -364],
+      "id": "filtros-waapi-001",
+      "name": "Filtros WAAPI",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "operation": "analyze",
+        "modelId": { "__rl": true, "value": "gpt-4o-mini", "mode": "list" },
+        "text": "Analizá esta imagen y determiná si es un comprobante de pago, transferencia, recibo o ticket.\n\nSi ES un comprobante, respondé CON UN OBJETO JSON válido (sin texto adicional) con esta estructura:\n{\n  \"esComprobante\": true,\n  \"fecha\": \"fecha que aparezca en el comprobante (formato DD/MM/YYYY)\",\n  \"hora\": \"hora que aparezca (formato HH:MM)\",\n  \"monto\": \"monto total (formato $ X.XXX,XX)\"\n}\n\nSi NO es un comprobante, respondé:\n{\"esComprobante\": false}\n\nIMPORTANTE: Respondé SOLO con el JSON, sin explicaciones ni texto adicional.",
+        "inputType": "base64",
+        "binaryPropertyName": "=data",
+        "options": { "maxTokens": 500 }
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.1,
+      "position": [-1600, -224],
+      "id": "3d1b33ed-d338-48b7-a899-d60a81892e7a",
+      "name": "Analizar comprobante",
+      "credentials": { "openAiApi": { "id": "lLi30c8NgBV0eHSw", "name": "OpenAi account" } }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 3 },
+          "conditions": [{ "id": "c315a786-df0e-4d97-aca5-e2fba04b6191", "leftValue": "={{ $json.isImage }}", "rightValue": "", "operator": { "type": "boolean", "operation": "true", "singleValue": true } }],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [-1920, -176],
+      "id": "d4e8cdbf-5fe1-4cd4-bff9-7cabb44b3a89",
+      "name": "Es Imagen?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 3 },
+          "conditions": [{ "id": "82d01770-df73-4e4c-bcf7-3362ba3bd210", "leftValue": "={{ $json['0'].content[0].text }}", "rightValue": "", "operator": { "type": "string", "operation": "contains", "singleValue": true } }],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [-1312, -224],
+      "id": "d23e04d6-a6be-4645-a084-ba71e5e76c4d",
+      "name": "Es comprobante"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const data = $json;\nconst fromClean = data.from_clean || '';\nif (data.imagen) {\n  let base64Data = data.imagen;\n  if (typeof base64Data === 'string' && base64Data.includes(',')) {\n    base64Data = base64Data.split(',')[1];\n  }\n  return {\n    json: { ...data, from_clean: fromClean, isImage: true, isDocument: false, accion: 'nada' },\n    binary: { data: { data: base64Data, mimeType: 'image/jpeg', fileName: 'imagen.jpg', encoding: 'base64' } }\n  };\n}\nif (data.documento) {\n  let base64Data = data.documento;\n  if (typeof base64Data === 'string' && base64Data.includes(',')) {\n    base64Data = base64Data.split(',')[1];\n  }\n  return {\n    json: { ...data, from_clean: fromClean, isImage: false, isDocument: true, accion: 'nada' },\n    binary: { data: { data: base64Data, mimeType: 'application/pdf', fileName: data.fileName || 'documento.pdf', encoding: 'base64' } }\n  };\n}\nreturn {\n  json: { ...data, from_clean: fromClean, isImage: false, isDocument: false, accion: 'nada' }\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-2192, -256],
+      "id": "430b9c8b-9e54-43d7-a88b-af752e94e252",
+      "name": "Adaptar numero y armar imagen",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "let datosComprobante = null;\n\ntry {\n  const analisisImg = $('Analizar comprobante').first().json;\n  let raw = analisisImg.text || analisisImg.output || '';\n  raw = raw.replace(/```json\\n?/g, '').replace(/```\\n?/g, '').trim();\n  datosComprobante = JSON.parse(raw);\n} catch (e) {}\n\nif (!datosComprobante) {\n  try {\n    const analisisPdf = $('Analizar PDF').first().json;\n    let rawPdf = analisisPdf.text || analisisPdf.output || '';\n    if (analisisPdf.candidates && analisisPdf.candidates[0]) {\n      rawPdf = analisisPdf.candidates[0].content.parts[0].text;\n    }\n    rawPdf = rawPdf.replace(/```json\\n?/g, '').replace(/```\\n?/g, '').trim();\n    datosComprobante = JSON.parse(rawPdf);\n  } catch (e) {}\n}\n\nconst esComprobante = datosComprobante && datosComprobante.esComprobante;\n\nconst mensaje = esComprobante\n  ? '🤖 Recibí tu comprobante de pago 📄\\n\\nLo paso a administración y te confirmamos a la brevedad. ¡Gracias!'\n  : '🤖 Recibí tu imagen, la analizo y te respondo a la brevedad.';\n\nreturn {\n  json: {\n    ...$('Filtros WAAPI').first().json,\n    accion: 'pausar',\n    mensaje_manual: mensaje\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-896, -208],
+      "id": "50583505-428c-44d6-81dc-12e3106c742b",
+      "name": "Aviso comprobante"
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\n\nconsole.log(data);\n\n// ==========================\n// DESTINATARIO\n// ==========================\n\nlet destinatario = \"\";\n\ntry {\n\n  destinatario =\n    data.from ||\n    data.remitente ||\n    $(\"Filtros WAAPI\")\n      .first()\n      .json\n      .from;\n\n} catch (e) {}\n\n// ==========================\n// RESPUESTA\n// ==========================\n\nlet respuesta =\n  data.mensaje_manual ||\n  data.solucion_limpia ||\n  data.output ||\n  data.mensaje;\n\nif (!respuesta) {\n\n  try {\n\n    respuesta =\n      $(\"Aviso comprobante\")\n        .first()\n        .json\n        .mensaje_manual;\n\n  } catch (e) {}\n\n}\n\nif (!respuesta) {\n  respuesta = \"🤖 Gracias por tu mensaje, ahora lo miro...\";\n}\n\n// ==========================\n// MSGCLOSED\n// El agente GPT pierde los campos\n// originales, así que lo leemos\n// directo de Adaptar numero y armar\n// imagen que preserva todo vía spread\n// ==========================\n\nlet msgclosed = null;\n\ntry {\n  msgclosed = $('Adaptar numero y armar imagen').first().json.msgclosed || null;\n} catch (e) {}\n\nif (msgclosed) {\n  respuesta = msgclosed + '\\n\\n---\\n\\n' + respuesta;\n}\n\n// ==========================\n// MENSAJE FINAL\n// ==========================\n\nreturn {\n  json: {\n    destinatario,\n    mensaje: respuesta\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [80, -400],
+      "id": "ab513371-13fd-46fd-844e-e811fa048f2b",
+      "name": "Prepara respuesta final"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 3 },
+          "conditions": [{ "id": "5fdce387-cd43-4a63-83a9-eed1970ad5d2", "leftValue": "={{ $json.tipo === 'audio' || $json.tipo === 'ptt' }}", "rightValue": "", "operator": { "type": "boolean", "operation": "true", "singleValue": true } }],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [-1936, -432],
+      "id": "c0a5246f-e6ed-4576-b9d0-9b9c32cdd522",
+      "name": "Es audio?"
+    },
+    {
+      "parameters": {
+        "jsCode": "const datos = $('Unificar datos').first().json;\nconst binario = $('Unificar datos').first().binary;\n\nconsole.log('DEBUG saludo_hoy:', {\n  saludo_hoy: datos.saludo_hoy,\n  tipo: typeof datos.saludo_hoy,\n  from: datos.from,\n  text: datos.text,\n  isImage: datos.isImage\n});\n\nreturn {\n  json: {\n    ...datos,\n    __debug_saludo_hoy: datos.saludo_hoy\n  },\n  binary: binario ?? undefined\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-1072, 240],
+      "id": "3eaa032c-59fd-4008-be9a-806305c9d593",
+      "name": "Debug json",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "jsCode": "let texto = $json.output || $json.solucion || $json.mensaje_manual || '';\n\n// Convertir \\n en saltos reales\ntexto = texto.replace(/\\\\n/g, '\\n');\n\n// Evitar links duplicados (si vienen entre paréntesis)\ntexto = texto.replace(/\\((http.*?)\\)/g, '');\n\n// Limpiar saltos excesivos\ntexto = texto.replace(/\\n{3,}/g, '\\n\\n');\n\nreturn {\n  json: {\n    ...$json,\n    solucion_limpia: texto\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-320, 16],
+      "id": "203a026a-8ac0-4325-a076-750d6790eca6",
+      "name": "formatear solucion"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Datos originales del mensaje (antes de la sheet)\nconst mensajeItem = $('Adaptar numero y armar imagen').first();\nconst mensajeJson = mensajeItem.json;\nconst mensajeBinary = mensajeItem.binary;\n\n// Datos del estado desde Google Sheets\nconst estado = $json ?? {};\n\n// Armamos el output base\nconst output = {\n  json: {\n    ...mensajeJson,\n  }\n};\n\n// SOLO si existe binary, lo agregamos\nif (mensajeBinary && Object.keys(mensajeBinary).length > 0) {\n  output.binary = mensajeBinary;\n}\n\nreturn output;\n\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-2192, -16],
+      "id": "2194d5ad-476d-426c-a8bc-f7faa86eb2ca",
+      "name": "Unificar datos"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [\n  {\n    json: {\n      ...$json\n    },\n    binary: {\n      audio: {\n        data: $json.audio,\n        mimeType: \"audio/ogg\",\n        fileName: \"audio.ogg\"\n      }\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-1616, -448],
+      "id": "52188bcf-b9e6-4b5b-b733-199926456885",
+      "name": "audiob64 a binario"
+    },
+    {
+      "parameters": { "resource": "audio", "operation": "transcribe", "binaryPropertyName": "audio", "options": {} },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.1,
+      "position": [-1296, -448],
+      "id": "e7987b75-3d1d-4ffc-8e03-9c4f6f4fdc0a",
+      "name": "Transcribe a recording1",
+      "credentials": { "openAiApi": { "id": "lLi30c8NgBV0eHSw", "name": "OpenAi account" } }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [-176, -192],
+      "id": "2e968c4c-7f13-4d35-ad2a-0d3d57ebb45a",
+      "name": "No duplicar"
+    },
+    {
+      "parameters": {
+        "jsCode": "const original = $('Unificar datos').first().json;\n\nreturn [\n  {\n    json: {\n      ...original,\n      audiorecibido: $json.text\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-1024, -448],
+      "id": "bb7fba2f-9020-46f6-9589-6cee72b20c59",
+      "name": "Tomar transcripto"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const texto = $json.audiorecibido || $json.text || '';\n\nreturn {\n  json: {\n    from: $json.from,\n    text: '🎙️ Dijiste: ' + texto\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-560, -400],
+      "id": "4f7f6a29-1166-4608-a275-bc928a450baf",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 3 },
+          "conditions": [{ "id": "doc-check-1", "leftValue": "={{ $json.isDocument }}", "rightValue": "", "operator": { "type": "boolean", "operation": "true", "singleValue": true } }],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "f3fd7ab6-9b32-4812-b5e6-57761001fcc2",
+      "name": "Es Documento?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [-1936, 80]
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "modelId": { "__rl": true, "cachedResultName": "gemini-2.0-flash", "mode": "list", "value": "gemini-2.0-flash" },
+        "text": "Analizá este documento y determiná si es un comprobante de pago, transferencia, recibo o ticket.\n\nSi ES un comprobante, respondé CON UN OBJETO JSON válido (sin texto adicional) con esta estructura:\n{\n  \"esComprobante\": true,\n  \"fecha\": \"fecha que aparezca en el comprobante (formato DD/MM/YYYY)\",\n  \"hora\": \"hora que aparezca (formato HH:MM)\",\n  \"monto\": \"monto total (formato $ X.XXX,XX)\"\n}\n\nSi NO es un comprobante, respondé:\n{\"esComprobante\": false}\n\nIMPORTANTE: Respondé SOLO con el JSON, sin explicaciones ni texto adicional.",
+        "inputType": "binary",
+        "options": { "maxOutputTokens": 500 }
+      },
+      "id": "c4e8cd77-c822-4f11-b2a8-21160a0a6cd8",
+      "name": "Analizar PDF",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [-1600, -16],
+      "credentials": { "googlePalmApi": { "id": "Hy5zl230MlghlW84", "name": "Google Gemini(PaLM) Api account" } }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [{ "id": "pdf-comp-1", "leftValue": "={{ $json.text }}", "operator": { "operation": "contains", "singleValue": true, "type": "string" }, "rightValue": "esComprobante" }],
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 3 }
+        },
+        "options": {}
+      },
+      "id": "cc60b719-52a7-45b9-b807-9d2ab8922aad",
+      "name": "Es comprobante PDF?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [-1312, -16]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 3 },
+          "conditions": [{ "id": "audio-cerrado-check", "leftValue": "={{ $json.estado }}", "rightValue": "cerrado", "operator": { "type": "string", "operation": "equals" } }],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "9a91e64c-921c-4b95-8930-d1e9b823c243",
+      "name": "¿Audio cerrado?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [-800, -448]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const texto = $json.audiorecibido || $json.text || '';\n\nreturn {\n  json: {\n    from: $json.from,\n    mensaje: '🎙️ Dijiste: ' + texto\n  }\n};"
+      },
+      "id": "472ac8aa-288d-4715-864a-5d8257fff991",
+      "name": "Transcripción directa",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-368, -512]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://waapi.app/api/v1/instances/88418/client/action/send-message",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "Bearer AoGFVf56BAaI3ROzBuByrqpwjvyKI1BFgdgtjm1Adaeb1b81" }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            { "name": "chatId", "value": "={{ $json.destinatario.includes('@') ? $json.destinatario : $json.destinatario + '@c.us' }}" },
+            { "name": "message", "value": "={{ $json.mensaje }}" }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [300, -80],
+      "id": "enviar-waapi-001",
+      "name": "Enviar WAAPI"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://waapi.app/api/v1/instances/88418/client/action/mark-chat-unread",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "Bearer AoGFVf56BAaI3ROzBuByrqpwjvyKI1BFgdgtjm1Adaeb1b81" }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            { "name": "chatId", "value": "={{ $json.destinatario.includes('@') ? $json.destinatario : $json.destinatario + '@c.us' }}" }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [500, -80],
+      "id": "mark-unread-001",
+      "name": "Mark Unread"
+    }
+  ],
+  "connections": {
+    "GPT-4o-Mini": { "ai_languageModel": [[{ "node": "Cerebro SIB 2000", "type": "ai_languageModel", "index": 0 }]] },
+    "Cerebro SIB 2000": { "main": [[{ "node": "formatear solucion", "type": "main", "index": 0 }]] },
+    "Webhook SIB 2000": { "main": [[{ "node": "Filtros WAAPI", "type": "main", "index": 0 }]] },
+    "Filtros WAAPI": { "main": [[{ "node": "Adaptar numero y armar imagen", "type": "main", "index": 0 }]] },
+    "consultar_servicios": { "ai_tool": [[{ "node": "Cerebro SIB 2000", "type": "ai_tool", "index": 0 }]] },
+    "soporte_tecnico": { "ai_tool": [[{ "node": "Cerebro SIB 2000", "type": "ai_tool", "index": 0 }]] },
+    "gestion_credenciales": { "ai_tool": [[{ "node": "Cerebro SIB 2000", "type": "ai_tool", "index": 0 }]] },
+    "Analizar comprobante": { "main": [[{ "node": "Es comprobante", "type": "main", "index": 0 }]] },
+    "Es Imagen?": { "main": [[{ "node": "Analizar comprobante", "type": "main", "index": 0 }], [{ "node": "Es Documento?", "type": "main", "index": 0 }]] },
+    "Es comprobante": { "main": [[{ "node": "Aviso comprobante", "type": "main", "index": 0 }], [{ "node": "Aviso comprobante", "type": "main", "index": 0 }]] },
+    "Aviso comprobante": { "main": [[{ "node": "No duplicar", "type": "main", "index": 0 }]] },
+    "Prepara respuesta final": { "main": [[{ "node": "Enviar WAAPI", "type": "main", "index": 0 }]] },
+    "Enviar WAAPI": { "main": [[{ "node": "Mark Unread", "type": "main", "index": 0 }]] },
+    "Es audio?": { "main": [[{ "node": "audiob64 a binario", "type": "main", "index": 0 }], [{ "node": "Es Imagen?", "type": "main", "index": 0 }]] },
+    "Debug json": { "main": [[{ "node": "Cerebro SIB 2000", "type": "main", "index": 0 }]] },
+    "formatear solucion": { "main": [[{ "node": "No duplicar", "type": "main", "index": 1 }]] },
+    "Unificar datos": { "main": [[{ "node": "Es audio?", "type": "main", "index": 0 }]] },
+    "audiob64 a binario": { "main": [[{ "node": "Transcribe a recording1", "type": "main", "index": 0 }]] },
+    "Transcribe a recording1": { "main": [[{ "node": "Tomar transcripto", "type": "main", "index": 0 }]] },
+    "No duplicar": { "main": [[{ "node": "Prepara respuesta final", "type": "main", "index": 0 }]] },
+    "Adaptar numero y armar imagen": { "main": [[{ "node": "Unificar datos", "type": "main", "index": 0 }]] },
+    "Es Documento?": { "main": [[{ "node": "Analizar PDF", "type": "main", "index": 0 }], [{ "node": "Debug json", "type": "main", "index": 0 }]] },
+    "Analizar PDF": { "main": [[{ "node": "Es comprobante PDF?", "type": "main", "index": 0 }]] },
+    "Es comprobante PDF?": { "main": [[{ "node": "Aviso comprobante", "type": "main", "index": 0 }]] },
+    "Code in JavaScript": { "main": [[{ "node": "Cerebro SIB 2000", "type": "main", "index": 0 }]] },
+    "Tomar transcripto": { "main": [[{ "node": "¿Audio cerrado?", "type": "main", "index": 0 }]] },
+    "¿Audio cerrado?": { "main": [[{ "node": "Code in JavaScript", "type": "main", "index": 0 }], [{ "node": "Transcripción directa", "type": "main", "index": 0 }]] },
+    "Transcripción directa": { "main": [[{ "node": "Prepara respuesta final", "type": "main", "index": 0 }]] }
+  }
+}
