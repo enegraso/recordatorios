@@ -549,6 +549,39 @@ try {
     return decrypted;
   }
 
+  async function decryptWhatsAppImage(mmsUrl, mediaKeyBase64) {
+    const response = await axios.get(mmsUrl, {
+      responseType: "arraybuffer",
+    });
+
+    const encrypted = Buffer.from(new Uint8Array(response.data));
+    const file = encrypted.slice(0, -10);
+    const mac = encrypted.slice(-10);
+
+    const mediaKey = Buffer.from(mediaKeyBase64, "base64");
+    const expandedKey = hkdf(mediaKey, 112, "WhatsApp Image Keys");
+
+    const iv = expandedKey.slice(0, 16);
+    const cipherKey = expandedKey.slice(16, 48);
+    const macKey = expandedKey.slice(48, 80);
+
+    const hmac = crypto.createHmac("sha256", macKey);
+    hmac.update(Buffer.concat([iv, file]));
+    const computedMac = hmac.digest().slice(0, 10);
+
+    if (!computedMac.equals(mac)) {
+      throw new Error("MAC inválido (imagen)");
+    }
+
+    const decipher = crypto.createDecipheriv("aes-256-cbc", cipherKey, iv);
+    const decrypted = Buffer.concat([
+      decipher.update(file),
+      decipher.final(),
+    ]);
+
+    return decrypted;
+  }
+
   // fin funciones para convertir a audio comun y reproducible, no implementada aún
 
   const processedMessages = new Set(); // para deduplicar mensajes entrantes, guardo IDs de mensajes procesados recientemente (1 minuto)
@@ -621,6 +654,39 @@ try {
 
   const ultimoMensajeFueraHorario = new Map();
   const mutedUsers = new Map();
+  const saludoFestivoEnviado = new Map();
+
+  // =========================
+  // PAYLOAD N8N
+  // =========================
+
+  function construirPayloadN8N(remitente, msg, estado, messageclosed) {
+    return {
+      from: remitente,
+      text: msg.body || null,
+      pushName: msg.notifyName || 'Cliente',
+      tipo: msg.type,
+      imagen: null,
+      audio: null,
+      documento: null,
+      fileName: msg.fileName || msg._data?.fileName || null,
+      estado,
+      msgclosed: messageclosed || null
+    };
+  }
+
+  function esSolicitudCredenciales(texto) {
+    const t = texto.toLowerCase();
+    const palabras = [
+      'usuario', 'clave', 'contraseña', 'credencial', 'acceso', 'password',
+      'mi cuenta', 'datos de acceso', 'logueo', 'login'
+    ];
+    // No detectar entrega de credenciales como solicitud
+    if (t.includes('cuenta:') || t.includes('clave:') || t.includes('contraseña:')) {
+      return false;
+    }
+    return palabras.some(p => t.includes(p));
+  }
 
   // =========================
   // GOOGLE SHEETS
@@ -662,6 +728,34 @@ try {
     } catch (err) {
       console.error("Error Sheets:", err.message);
       return false;
+    }
+  }
+
+  // =========================
+  // LEER ARCHIVOS LOCALES (horasextras.txt / festivo.txt)
+  // =========================
+
+  const horasExtrasPath = path.join(__dirname, 'horasextras.txt');
+  const festivoPath = path.join(__dirname, 'festivo.txt');
+
+  async function leerHorasExtras() {
+    try {
+      const contenido = fs.readFileSync(horasExtrasPath, 'utf8').trim().toLowerCase();
+      return contenido === 'true';
+    } catch {
+      return false;
+    }
+  }
+
+  async function leerFestivo() {
+    try {
+      const lineas = fs.readFileSync(festivoPath, 'utf8').trim().split('\n');
+      return {
+        fecha: (lineas[0] || '').trim(),
+        mensaje: (lineas[1] || '').trim(),
+      };
+    } catch {
+      return { fecha: '', mensaje: '' };
     }
   }
 
@@ -859,11 +953,41 @@ try {
         );
       }
 
-      const fueraDeHorario =
-        hoy === fechaEspecial ||
-        !estaDentroDelHorario();
+      const horasExtras = await leerHorasExtras();
+      const fueraDeHorario = !horasExtras && (hoy === fechaEspecial || !estaDentroDelHorario());
 
       const estado = fueraDeHorario ? "cerrado" : "abierto";
+
+      // =========================
+      // FESTIVO - SALUDO ÚNICO
+      // =========================
+
+      if (!fueraDeHorario) {
+        const { fecha: fechaFestivo, mensaje: mensajeFestivo } = await leerFestivo();
+        if (fechaFestivo && mensajeFestivo && hoy === fechaFestivo) {
+          const clave = `${chatId}:${hoy}:festivo`;
+          if (!saludoFestivoEnviado.has(clave)) {
+            saludoFestivoEnviado.set(clave, true);
+            console.log("Saludo festivo enviado a:", chatId);
+
+            await fetch(
+              `https://waapi.app/api/v1/instances/${instanceId}/client/action/send-message`,
+              {
+                method: 'POST',
+                headers: {
+                  accept: 'application/json',
+                  'content-type': 'application/json',
+                  authorization: autor
+                },
+                body: JSON.stringify({
+                  chatId,
+                  message: mensajeFestivo
+                })
+              }
+            );
+          }
+        }
+      }
 
 /*       // =========================
       // DETECCIONES
@@ -876,14 +1000,7 @@ try {
       const esImagen =
         msg.type === 'image'; */
 
-      const pideCredenciales =
-        texto.includes("usuario") ||
-        texto.includes("clave") ||
-        texto.includes("correo") ||
-        texto.includes("contraseña") ||
-        texto.includes("credencial") ||
-        texto.includes("mi cuenta") ||
-        texto.includes("password");
+      const pideCredenciales = esSolicitudCredenciales(texto);
 
       // =========================
       // 🔴 FUERA DE HORARIO
@@ -954,65 +1071,58 @@ ${linea5}
           console.log("Mensaje cerrado enviado:", chatId);
         }
 
-        // 👉 SIEMPRE enviar a n8n
-        // const remitente = await resolverNumero(msg.from, instanceId) // chatId.replace('@c.us', '');
-
+        // 👉 SIEMPRE enviar a n8n (cerrado)
         const remitenteBase = String(await resolverNumero(msg.from, instanceId)).replace(/\D/g, '');
-
         let remitente = remitenteBase;
-
-        // número argentino local (10 dígitos)
         if (/^\d{10}$/.test(remitenteBase)) {
           remitente = `549${remitenteBase}`;
         }
 
-        console.log({
-          msgFrom: msg.from,
-          remitente,
-          remitenteBase
-        });
+        console.log({ msgFrom: msg.from, remitente, remitenteBase });
 
-
+        // Procesar multimedia
         let audioBase64 = null;
         let imageBase64 = null;
         let pdfBase64 = null;
 
         if (esAudio) {
-          const audioBuffer = await decryptWhatsAppAudio(
-            msg._data.deprecatedMms3Url,
-            msg._data.mediaKey
-          );
+          const audioBuffer = await decryptWhatsAppAudio(msg._data.deprecatedMms3Url, msg._data.mediaKey);
           audioBase64 = audioBuffer.toString("base64");
         }
 
         if (esImagen) {
-          imageBase64 = msg._data?.body || null;
+          try {
+            const imageBuffer = await decryptWhatsAppImage(msg._data.deprecatedMms3Url, msg._data.mediaKey);
+            imageBase64 = imageBuffer.toString("base64");
+          } catch (e) {
+            console.error("Error descifrando imagen:", e.message);
+            imageBase64 = msg._data?.body || null;
+          }
         }
 
         if (esDocumento) {
           try {
-            const docBuffer = await decryptWhatsAppDocument(
-              msg._data.deprecatedMms3Url,
-              msg._data.mediaKey
-            );
+            const docBuffer = await decryptWhatsAppDocument(msg._data.deprecatedMms3Url, msg._data.mediaKey);
             pdfBase64 = docBuffer.toString("base64");
-            console.log("PDF descifrado OK, tamaño:", pdfBase64.length);
           } catch (e) {
             console.error("Error descifrando documento:", e.message);
           }
         }
 
-        const payloadcerrado = {
-          from: remitente,
-          text: msg.body || null,
-          pushName: msg.notifyName || 'Cliente',
-          tipo: msg.type,
-          imagen: imageBase64,
-          audio: audioBase64,
-          documento: pdfBase64,
-          fileName: esDocumento ? (msg.body || null) : (msg.fileName || msg._data?.fileName || null),
-          estado
-        }
+        const payloadcerrado = construirPayloadN8N(remitente, msg, estado, mensajeAusencia);
+        payloadcerrado.imagen = imageBase64;
+        payloadcerrado.audio = audioBase64;
+        payloadcerrado.documento = pdfBase64;
+
+        // Typing indicator
+        try {
+          await fetch(`https://waapi.app/api/v1/instances/${instanceId}/client/action/send-typing`, {
+            method: 'POST',
+            headers: { accept: 'application/json', 'content-type': 'application/json', authorization: autor },
+            body: JSON.stringify({ chatId })
+          });
+        } catch (e) {}
+
         await axios.post(n8nurl, payloadcerrado).catch(e => console.error("Error n8n:", e.message));
 
         console.log("Enviado a n8n (horario cerrado):", payloadcerrado);
@@ -1024,59 +1134,61 @@ ${linea5}
       // 🟢 DENTRO DE HORARIO
       // =========================
 
+      // Solo enviar a n8n: audio, imagen, documento, solicitud de credenciales
+      // Texto normal: Federico responde manualmente
+
       if (esAudio || esImagen || esDocumento || pideCredenciales) {
-
         const remitenteBase = String(await resolverNumero(msg.from, instanceId)).replace(/\D/g, '');
-
         let remitente = remitenteBase;
-
-        // número argentino local (10 dígitos)
         if (/^\d{10}$/.test(remitenteBase)) {
           remitente = `549${remitenteBase}`;
         }
 
-        // const remitente = chatId.replace('@c.us', '');
+        console.log({ msgFrom: msg.from, remitente, remitenteBase });
 
+        // Procesar multimedia
         let audioBase64 = null;
         let imageBase64 = null;
         let pdfBase64 = null;
 
         if (esAudio) {
-          const audioBuffer = await decryptWhatsAppAudio(
-            msg._data.deprecatedMms3Url,
-            msg._data.mediaKey
-          );
+          const audioBuffer = await decryptWhatsAppAudio(msg._data.deprecatedMms3Url, msg._data.mediaKey);
           audioBase64 = audioBuffer.toString("base64");
         }
 
         if (esImagen) {
-          imageBase64 = msg._data?.body || null;
+          try {
+            const imageBuffer = await decryptWhatsAppImage(msg._data.deprecatedMms3Url, msg._data.mediaKey);
+            imageBase64 = imageBuffer.toString("base64");
+          } catch (e) {
+            console.error("Error descifrando imagen:", e.message);
+            imageBase64 = msg._data?.body || null;
+          }
         }
 
         if (esDocumento) {
           try {
-            const docBuffer = await decryptWhatsAppDocument(
-              msg._data.deprecatedMms3Url,
-              msg._data.mediaKey
-            );
+            const docBuffer = await decryptWhatsAppDocument(msg._data.deprecatedMms3Url, msg._data.mediaKey);
             pdfBase64 = docBuffer.toString("base64");
-            console.log("PDF descifrado OK, tamaño:", pdfBase64.length);
           } catch (e) {
             console.error("Error descifrando documento:", e.message);
           }
         }
 
-        const payloadabierto = {
-          from: remitente,
-          text: msg.body || null,
-          pushName: msg.notifyName || 'Cliente',
-          tipo: msg.type,
-          imagen: imageBase64,
-          audio: audioBase64,
-          documento: pdfBase64,
-          fileName: esDocumento ? (msg.body || null) : (msg.fileName || msg._data?.fileName || null),
-          estado
-        }
+        const payloadabierto = construirPayloadN8N(remitente, msg, estado, null);
+        payloadabierto.imagen = imageBase64;
+        payloadabierto.audio = audioBase64;
+        payloadabierto.documento = pdfBase64;
+
+        // Typing indicator
+        try {
+          await fetch(`https://waapi.app/api/v1/instances/${instanceId}/client/action/send-typing`, {
+            method: 'POST',
+            headers: { accept: 'application/json', 'content-type': 'application/json', authorization: autor },
+            body: JSON.stringify({ chatId })
+          });
+        } catch (e) {}
+
         await axios.post(n8nurl, payloadabierto).catch(e => console.error("Error n8n:", e.message));
 
         console.log("Enviado a n8n (horario abierto):", payloadabierto);
@@ -1194,8 +1306,6 @@ ${linea5}
     return res.status(200).json({ message: "BackEnd for WAPP - for customer: " })
   })
 
-  const fs = require('fs');
-  const path = require('path');
   const archivoPath = path.join(__dirname, 'config.txt');
 
   // GET: Leer archivo
@@ -1218,6 +1328,88 @@ ${linea5}
         return res.status(500).send('Error al leer el archivo');
       }
       res.send(data);
+    });
+  });
+
+  // GET: Leer horas extras
+  app.get('/wapp/horas-extras', (req, res) => {
+    fs.readFile(horasExtrasPath, 'utf8', (err, data) => {
+      if (err) {
+        console.error('Error al leer horas extras:', err, horasExtrasPath);
+        return res.status(500).send('Error al leer el archivo de horas extras');
+      }
+      res.send(data);
+    });
+  });
+
+  // POST: Guardar nuevo contenido de horas extras
+  app.post('/wapp/horas-extras', (req, res) => {
+    const { contenido } = req.body;
+    if (typeof contenido !== 'string') {
+      return res.status(400).send('Contenido inválido');
+    }
+
+    const valor = contenido.trim().toLowerCase();
+    if (valor !== 'true' && valor !== 'false') {
+      return res.status(400).send('Contenido inválido: debe ser "true" o "false"');
+    }
+
+    fs.writeFile(horasExtrasPath, valor, 'utf8', (err) => {
+      if (err) {
+        console.error('Error al guardar horas extras:', err, horasExtrasPath);
+        return res.status(500).send('Error al guardar el archivo de horas extras');
+      }
+      res.send('Horas extras guardadas correctamente: ' + valor);
+    });
+  });
+
+  // GET: Leer festivo (linea 1: fecha DD/MM, linea 2: mensaje)
+  app.get('/wapp/festivo', (req, res) => {
+    fs.readFile(festivoPath, 'utf8', (err, data) => {
+      if (err) {
+        console.error('Error al leer festivo:', err, festivoPath);
+        return res.status(500).send('Error al leer el archivo de festivo');
+      }
+      res.send(data);
+    });
+  });
+
+  // POST: Guardar festivo { "fecha": "18/10", "mensaje": "Feliz dia de la familia!" }
+  // fecha vacia ("") limpia el archivo y desactiva el saludo
+  app.post('/wapp/festivo', (req, res) => {
+    const { fecha, mensaje } = req.body;
+    if (typeof fecha !== 'string' || typeof mensaje !== 'string') {
+      return res.status(400).send('Se requiere "fecha" y "mensaje" como strings');
+    }
+
+    const f = fecha.trim();
+    const m = mensaje.trim();
+
+    if (f === '') {
+      fs.writeFile(festivoPath, '', 'utf8', (err) => {
+        if (err) {
+          console.error('Error al limpiar festivo:', err, festivoPath);
+          return res.status(500).send('Error al guardar el archivo de festivo');
+        }
+        res.send('Festivo desactivado');
+      });
+      return;
+    }
+
+    if (!/^\d{1,2}\/\d{1,2}$/.test(f)) {
+      return res.status(400).send('Fecha inválida: usar formato DD/MM (ej: 18/10)');
+    }
+
+    if (!m) {
+      return res.status(400).send('Mensaje vacío');
+    }
+
+    fs.writeFile(festivoPath, f + '\n' + m, 'utf8', (err) => {
+      if (err) {
+        console.error('Error al guardar festivo:', err, festivoPath);
+        return res.status(500).send('Error al guardar el archivo de festivo');
+      }
+      res.send('Festivo guardado correctamente: ' + f);
     });
   });
 
