@@ -1012,11 +1012,18 @@ try {
         const ultimo = ultimoMensajeFueraHorario.get(chatId);
         const cuatroHoras = 4 * 60 * 60 * 1000;
 
-        // 👉 MENSAJE CERRADO (cada 4h)
-        if (!ultimo || (ahora - ultimo) >= cuatroHoras) {
+        // 👉 AVISO DE CERRADO (1 vez cada 4h, viaja DENTRO del payload a n8n)
+        // El timestamp se marca recién cuando n8n confirma (o hay fallback),
+        // así un fallo de n8n no quema la ventana de 4h sin que el usuario vea nada.
+        const tocaAviso = !ultimo || (ahora - ultimo) >= cuatroHoras;
 
-          ultimoMensajeFueraHorario.set(chatId, ahora);
-          console.log("Mensaje fuera de horario a:", msg.from);
+        let msgclosedHead = null;
+        let msgclosedFoot = null;
+        let mensajeCerrado = null;
+
+        if (tocaAviso) {
+
+          console.log("Aviso de horario cerrado pendiente para:", msg.from);
           const numero = await resolverNumero(msg.from, instanceId);
           console.log("Número resuelto desde LID:", numero);
           const tieneCuenta = await tieneCuentaActiva(numero);
@@ -1027,24 +1034,21 @@ try {
             tieneCuenta
           }, color = "yellow");
 
+          msgclosedHead = `Hola! 👋 Soy *BOT-In*, tu asistente virtual.`;
 
-          let mensaje = `Hola! 👋 Soy *BOT-In*, tu asistente virtual.\n\n`;
+          let foot = ``;
 
           if (tieneCuenta) {
-            mensaje += `
-
-${linea3}
+            foot += `${linea3}
 
 ${linea5}
 `;
           } else {
-            mensaje += `
-
-${linea5}
+            foot += `${linea5}
 `;
           }
 
-          mensaje += `
+          foot += `
 😞 *Ahora está CERRADO*
 ‼️ Horario de Atención:
 🗓️  *Lunes a viernes:*
@@ -1052,23 +1056,8 @@ ${linea5}
 🕟 *16,30* a 🕗 *20,00*
 🚫 Feriados, Sábados y domingos *CERRADO*`;
 
-          await fetch(
-            `https://waapi.app/api/v1/instances/${instanceId}/client/action/send-message`,
-            {
-              method: 'POST',
-              headers: {
-                accept: 'application/json',
-                'content-type': 'application/json',
-                authorization: autor
-              },
-              body: JSON.stringify({
-                chatId,
-                message: mensaje
-              })
-            }
-          );
-
-          console.log("Mensaje cerrado enviado:", chatId);
+          msgclosedFoot = foot;
+          mensajeCerrado = `${msgclosedHead}\n\n${foot}`;
         }
 
         // 👉 SIEMPRE enviar a n8n (cerrado)
@@ -1109,7 +1098,9 @@ ${linea5}
           }
         }
 
-        const payloadcerrado = construirPayloadN8N(remitente, msg, estado, mensajeAusencia);
+        const payloadcerrado = construirPayloadN8N(remitente, msg, estado, mensajeCerrado);
+        payloadcerrado.msgclosed_head = msgclosedHead;
+        payloadcerrado.msgclosed_foot = msgclosedFoot;
         payloadcerrado.imagen = imageBase64;
         payloadcerrado.audio = audioBase64;
         payloadcerrado.documento = pdfBase64;
@@ -1123,9 +1114,48 @@ ${linea5}
           });
         } catch (e) {}
 
-        await axios.post(n8nurl, payloadcerrado).catch(e => console.error("Error n8n:", e.message));
+        let n8nOk = false;
+        try {
+          await axios.post(n8nurl, payloadcerrado);
+          n8nOk = true;
+        } catch (e) {
+          console.error("Error n8n:", e.message);
+        }
 
         console.log("Enviado a n8n (horario cerrado):", payloadcerrado);
+
+        // 👉 VENTANA DE 4h: se cierra recién con confirmación real
+        if (tocaAviso) {
+
+          if (n8nOk) {
+            ultimoMensajeFueraHorario.set(chatId, ahora);
+            console.log("Ventana de aviso (4h) iniciada:", chatId);
+          } else if (mensajeCerrado) {
+            // Fallback: n8n caído y había turno de aviso → aviso directo
+            try {
+              await fetch(
+                `https://waapi.app/api/v1/instances/${instanceId}/client/action/send-message`,
+                {
+                  method: 'POST',
+                  headers: {
+                    accept: 'application/json',
+                    'content-type': 'application/json',
+                    authorization: autor
+                  },
+                  body: JSON.stringify({
+                    chatId,
+                    message: mensajeCerrado
+                  })
+                }
+              );
+              ultimoMensajeFueraHorario.set(chatId, ahora);
+              console.log("Aviso de cerrado enviado por fallback:", chatId);
+            } catch (e) {
+              // Sin confirmación → la ventana NO se quema; el próximo mensaje reintenta
+              console.error("Error en fallback de aviso de cerrado:", e.message);
+            }
+          }
+        }
 
         return res.sendStatus(200);
       }
