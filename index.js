@@ -660,11 +660,46 @@ try {
   // PAYLOAD N8N
   // =========================
 
-  function construirPayloadN8N(remitente, msg, estado, messageclosed) {
+  // notifyName (push name del usuario en WhatsApp) vive en msg._data, no en msg.
+  // Si viene vac??o o nulo, se resuelve el nombre desde la agenda v??a waapi.
+  async function resolverPushName(msg, instanceId) {
+    const notifyName = (msg?._data?.notifyName || '').trim();
+    if (notifyName) return notifyName;
+
+    const chatId = msg?.from;
+    if (!chatId) return 'Cliente';
+
+    try {
+      const response = await fetch(
+        `https://waapi.app/api/v1/instances/${instanceId || idinsta}/client/action/get-contact-by-id`,
+        {
+          method: 'POST',
+          headers: {
+            accept: 'application/json',
+            'content-type': 'application/json',
+            authorization: autor
+          },
+          body: JSON.stringify({ contactId: chatId })
+        }
+      );
+
+      const data = await response.json();
+      const nombre = (data?.data?.data?.name || '').trim();
+
+      console.log("PushName resuelto desde agenda:", { chatId, nombre });
+
+      return nombre || 'Cliente';
+    } catch (err) {
+      console.error("Error resolviendo pushName:", err.message);
+      return 'Cliente';
+    }
+  }
+
+  async function construirPayloadN8N(remitente, msg, estado, messageclosed, instanceId) {
     return {
       from: remitente,
       text: msg.body || null,
-      pushName: msg.notifyName || 'Cliente',
+      pushName: await resolverPushName(msg, instanceId),
       tipo: msg.type,
       imagen: null,
       audio: null,
@@ -1098,7 +1133,7 @@ ${linea5}
           }
         }
 
-        const payloadcerrado = construirPayloadN8N(remitente, msg, estado, mensajeCerrado);
+        const payloadcerrado = await construirPayloadN8N(remitente, msg, estado, mensajeCerrado, instanceId);
         payloadcerrado.msgclosed_head = msgclosedHead;
         payloadcerrado.msgclosed_foot = msgclosedFoot;
         payloadcerrado.imagen = imageBase64;
@@ -1205,7 +1240,7 @@ ${linea5}
           }
         }
 
-        const payloadabierto = construirPayloadN8N(remitente, msg, estado, null);
+        const payloadabierto = await construirPayloadN8N(remitente, msg, estado, null, instanceId);
         payloadabierto.imagen = imageBase64;
         payloadabierto.audio = audioBase64;
         payloadabierto.documento = pdfBase64;
