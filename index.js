@@ -25,6 +25,7 @@ const environment = process.env.NODE_ENV || 'development';
 // variables para obtener ruta actual
 const fs = require('fs')/* .promises */;
 const path = require('path');
+const { numerosPath, estaBloqueado, agregarNumero, reemplazarContenido } = require('./src/numeros.js');
 
 const dayjs = require("dayjs");
 const utc = require("dayjs/plugin/utc");
@@ -661,7 +662,7 @@ try {
   // =========================
 
   // notifyName (push name del usuario en WhatsApp) vive en msg._data, no en msg.
-  // Si viene vac??o o nulo, se resuelve el nombre desde la agenda v??a waapi.
+  // Si viene vacío o nulo, se resuelve el nombre desde la agenda vía waapi.
   async function resolverPushName(msg, instanceId) {
     const notifyName = (msg?._data?.notifyName || '').trim();
     if (notifyName) return notifyName;
@@ -1104,6 +1105,13 @@ ${linea5}
 
         console.log({ msgFrom: msg.from, remitente, remitenteBase });
 
+        // 👉 Números en numeros.txt: el back NO los envía a n8n (ni aviso, ni fallback).
+        // Excepción: el audio SÍ va para que n8n lo transcriba y responda "Dijiste: ..."
+        if (estaBloqueado(remitente, remitenteBase) && !esAudio) {
+          console.log('Número en numeros.txt, no se envía a n8n:', remitente);
+          return res.sendStatus(200);
+        }
+
         // Procesar multimedia
         let audioBase64 = null;
         let imageBase64 = null;
@@ -1210,6 +1218,13 @@ ${linea5}
         }
 
         console.log({ msgFrom: msg.from, remitente, remitenteBase });
+
+        // 👉 Números en numeros.txt: el back NO los envía a n8n
+        // Excepción: el audio SÍ va para que n8n lo transcriba y responda "Dijiste: ..."
+        if (estaBloqueado(remitente, remitenteBase) && !esAudio) {
+          console.log('Número en numeros.txt, no se envía a n8n:', remitente);
+          return res.sendStatus(200);
+        }
 
         // Procesar multimedia
         let audioBase64 = null;
@@ -1384,16 +1399,42 @@ ${linea5}
     });
   });
 
-  const celusPath = path.join(__dirname, 'numeros.txt');
-  // GET: Leer archivo
+  // GET: Leer números bloqueados (formato por línea: 5492213057933@c.us - nombre)
   app.get('/wapp/numeros', (req, res) => {
-    fs.readFile(celusPath, 'utf8', (err, data) => {
+    fs.readFile(numerosPath, 'utf8', (err, data) => {
       if (err) {
-        console.error('Error al leer el archivo:', err, celusPath);
+        console.error('Error al leer el archivo:', err, numerosPath);
         return res.status(500).send('Error al leer el archivo');
       }
       res.send(data);
     });
+  });
+
+  // POST: Agregar número → { "numero": "5492213057933@c.us", "nombre": "Juan" }
+  // "nombre" es opcional; el back guarda y lee solo el número.
+  app.post('/wapp/numeros', (req, res) => {
+    try {
+      const { numero, nombre } = req.body;
+      const r = agregarNumero(numero, nombre);
+      if (r.yaExistia) {
+        return res.status(409).json({ estado: 'FAIL', mensaje: 'El número ya está en la lista' });
+      }
+      res.status(201).json({ estado: 'OK', mensaje: 'Número agregado correctamente' });
+    } catch (e) {
+      res.status(400).json({ estado: 'FAIL', mensaje: e.message });
+    }
+  });
+
+  // PUT: Modificar el contenido completo → { "contenido": "549...@c.us - nombre\n..." }
+  // Valida todas las líneas antes de escribir: si alguna es inválida no se toca el archivo.
+  app.put('/wapp/numeros', (req, res) => {
+    try {
+      const { contenido } = req.body;
+      const r = reemplazarContenido(contenido);
+      res.json({ estado: 'OK', mensaje: `Se guardaron ${r.total} número(s)` });
+    } catch (e) {
+      res.status(400).json({ estado: 'FAIL', mensaje: e.message });
+    }
   });
 
   // GET: Leer horas extras

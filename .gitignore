@@ -131,3 +131,6 @@ dist
 
 .wwebjs_auth
 .wwebjs_cache
+
+# Info sensible (números de WhatsApp)
+numeros.txt
