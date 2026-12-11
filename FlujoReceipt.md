@@ -341,7 +341,7 @@ para preparar  el flujo de respuestas automaticas en caso de ser necesario.
         const payloadcerrado = {
           from: remitente,
           text: msg.body || null,
-          pushName: msg.notifyName || 'Cliente',
+          pushName: await resolverPushName(msg, instanceId),
           tipo: msg.type,
           imagen: imageBase64,
           audio: audioBase64,
@@ -405,7 +405,7 @@ para preparar  el flujo de respuestas automaticas en caso de ser necesario.
         const payloadabierto = {
           from: remitente,
           text: msg.body || null,
-          pushName: msg.notifyName || 'Cliente',
+          pushName: await resolverPushName(msg, instanceId),
           tipo: msg.type,
           imagen: imageBase64,
           audio: audioBase64,

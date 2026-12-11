@@ -62,6 +62,9 @@ Configurar en `.env` las variables requeridas por la app. Las claves cubren:
 - `POST /wapp/send-mail`: envio de correo.
 - `GET /wapp/archivo` y `POST /wapp/archivo`: leer/guardar `config.txt`.
 - `GET /wapp/numeros`: leer `numeros.txt`.
+- `POST /wapp/numeros`: agregar un número (`{ "numero": "549...", "nombre": "Juan" }`).
+- `PUT /wapp/numeros`: reemplazar todo el contenido (`{ "contenido": "..." }`).
+- `DELETE /wapp/numeros`: buscar y borrar un número (`{ "numero": "+54 9 2342 45-7137" }` o `?numero=...`).
 
 ## Flujo general
 
