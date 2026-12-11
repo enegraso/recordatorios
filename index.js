@@ -25,7 +25,7 @@ const environment = process.env.NODE_ENV || 'development';
 // variables para obtener ruta actual
 const fs = require('fs')/* .promises */;
 const path = require('path');
-const { numerosPath, estaBloqueado, agregarNumero, reemplazarContenido } = require('./src/numeros.js');
+const { numerosPath, estaBloqueado, agregarNumero, eliminarNumero, reemplazarContenido } = require('./src/numeros.js');
 
 const dayjs = require("dayjs");
 const utc = require("dayjs/plugin/utc");
@@ -1106,8 +1106,8 @@ ${linea5}
         console.log({ msgFrom: msg.from, remitente, remitenteBase });
 
         // 👉 Números en numeros.txt: el back NO los envía a n8n (ni aviso, ni fallback).
-        // Excepción: el audio SÍ va para que n8n lo transcriba y responda "Dijiste: ..."
-        if (estaBloqueado(remitente, remitenteBase) && !esAudio) {
+        // Excepción: audio, imagen y documento SÍ van (transcripción y comprobantes de pago)
+        if (estaBloqueado(remitente, remitenteBase) && !esAudio && !esImagen && !esDocumento) {
           console.log('Número en numeros.txt, no se envía a n8n:', remitente);
           return res.sendStatus(200);
         }
@@ -1220,8 +1220,8 @@ ${linea5}
         console.log({ msgFrom: msg.from, remitente, remitenteBase });
 
         // 👉 Números en numeros.txt: el back NO los envía a n8n
-        // Excepción: el audio SÍ va para que n8n lo transcriba y responda "Dijiste: ..."
-        if (estaBloqueado(remitente, remitenteBase) && !esAudio) {
+        // Excepción: audio, imagen y documento SÍ van (transcripción y comprobantes de pago)
+        if (estaBloqueado(remitente, remitenteBase) && !esAudio && !esImagen && !esDocumento) {
           console.log('Número en numeros.txt, no se envía a n8n:', remitente);
           return res.sendStatus(200);
         }
@@ -1432,6 +1432,23 @@ ${linea5}
       const { contenido } = req.body;
       const r = reemplazarContenido(contenido);
       res.json({ estado: 'OK', mensaje: `Se guardaron ${r.total} número(s)` });
+    } catch (e) {
+      res.status(400).json({ estado: 'FAIL', mensaje: e.message });
+    }
+  });
+
+  // DELETE: Busca y borra un número del listado → { "numero": "5492342457137" }
+  // Acepta el número con/sin @c.us, con "+", espacios o guiones
+  // (ej: "+54 9 2342 45-7137"). También acepta query string:
+  //   DELETE /wapp/numeros?numero=+54+9+2342+45-7137
+  app.delete('/wapp/numeros', (req, res) => {
+    try {
+      const numero = (req.body && req.body.numero) || req.query.numero;
+      const r = eliminarNumero(numero);
+      if (!r.eliminado) {
+        return res.status(404).json({ estado: 'FAIL', mensaje: 'Número no encontrado en la lista' });
+      }
+      res.json({ estado: 'OK', mensaje: `Se eliminó ${r.lineas.length} línea(s)`, lineas: r.lineas });
     } catch (e) {
       res.status(400).json({ estado: 'FAIL', mensaje: e.message });
     }

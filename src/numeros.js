@@ -88,6 +88,47 @@ function agregarNumero(numero, nombre, filePath = numerosPath) {
   return { agregado: true, yaExistia: false };
 }
 
+// Elimina del archivo las líneas que coincidan con el número recibido.
+// Acepta el número con/sin @c.us, con "+", espacios o guiones
+// (ej: "5492342457137" o "+54 9 2342 45-7137").
+// Mismo criterio de coincidencia que estaBloqueado: igualdad exacta de
+// dígitos o igualdad del sufijo local de 10 dígitos (tolerancia de prefijo).
+// Devuelve { eliminado, lineas } sin tocar el archivo si no hay coincidencias.
+function eliminarNumero(numero, filePath = numerosPath) {
+  const digitos = String(numero ?? '').trim().replace(/\D/g, '');
+  if (!/^\d{7,15}$/.test(digitos)) {
+    throw new Error('Número inválido (ej: 5492213057933 o +54 9 2342 45-7137)');
+  }
+
+  let contenido = '';
+  try {
+    contenido = fs.readFileSync(filePath, 'utf8');
+  } catch {
+    return { eliminado: false, lineas: [] }; // sin archivo: nada que borrar
+  }
+
+  const coincide = (d) =>
+    d === digitos ||
+    (d.length >= 10 && digitos.length >= 10 && d.slice(-10) === digitos.slice(-10));
+
+  const conservadas = [];
+  const eliminadas = [];
+  for (const linea of contenido.split('\n')) {
+    const parsed = parsearLinea(linea);
+    if (parsed && coincide(parsed.digitos)) eliminadas.push(linea.trim());
+    else if (linea.trim()) conservadas.push(linea.trim());
+  }
+
+  if (!eliminadas.length) return { eliminado: false, lineas: [] };
+
+  fs.writeFileSync(
+    filePath,
+    conservadas.length ? `${conservadas.join('\n')}\n` : '',
+    'utf8'
+  );
+  return { eliminado: true, lineas: eliminadas };
+}
+
 // Reemplaza todo el contenido del archivo validando cada línea.
 // Si alguna línea es inválida lanza error SIN escribir nada.
 function reemplazarContenido(contenido, filePath = numerosPath) {
@@ -110,4 +151,4 @@ function reemplazarContenido(contenido, filePath = numerosPath) {
   return { total: lineas.length };
 }
 
-module.exports = { numerosPath, parsearLinea, leerNumeros, estaBloqueado, agregarNumero, reemplazarContenido };
+module.exports = { numerosPath, parsearLinea, leerNumeros, estaBloqueado, agregarNumero, eliminarNumero, reemplazarContenido };
